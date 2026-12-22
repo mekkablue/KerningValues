@@ -18,6 +18,9 @@ from GlyphsApp.plugins import ReporterPlugin
 from Foundation import NSPoint
 from AppKit import NSColor
 
+if Glyphs.versionNumber >= 4:
+	from GlyphsApp import GSLTR, GSRTL
+
 class KernIndicator(ReporterPlugin):
 	
 	@objc.python_method
@@ -64,8 +67,9 @@ class KernIndicator(ReporterPlugin):
 				activePosition = tabView.activePosition()
 				if Glyphs.versionNumber >= 4:
 					# Glyphs 4 renamed cachedGlyphAtIndex_ and added the writing direction to the kerning lookup
-					direction = tab.writingDirection()
+					tabDirection = tab.writingDirection()
 					previousLayer = tabView.cachedLayerAtIndex_(0)
+					previousLayerPosition = tabView.cachedPositionAtIndex_(0)
 				else:
 					previousLayer = tabView.cachedGlyphAtIndex_(0)
 				for i in range(1,layerCount):
@@ -83,18 +87,31 @@ class KernIndicator(ReporterPlugin):
 							leftGlyph = previousLayer.glyph()
 							rightGlyph = thisLayer.glyph()
 							if leftGlyph and rightGlyph:
+								isRTL = False
 								if Glyphs.versionNumber >= 4:
+									direction = tabDirection
+									if tabDirection == GSRTL:
+										# an RTL tab can contain LTR runs (e.g. Latin, figures): there, the next glyph is further right
+										isRTL = thisLayerPosition.x < previousLayerPosition.x
+										direction = GSRTL if isRTL else GSLTR
 									kerningValue = font.kerningForFontMasterID_firstGlyph_secondGlyph_direction_( thisMasterID, leftGlyph, rightGlyph, direction )
 								else:
 									kerningValue = font.kerningForFontMasterID_firstGlyph_secondGlyph_( thisMasterID, leftGlyph, rightGlyph )
 								if kerningValue and kerningValue < 10000: #notfound
 									offsetVector = subtractPoints(thisLayerPosition, activePosition)
-									textPoint = NSPoint( offsetVector.x/scale - 0.5*kerningValue, offsetVector.y/scale + offset )
+									if isRTL:
+										# the pair meets at the right edge of this layer, the previous layer is to its right
+										x = offsetVector.x/scale + thisLayer.width + 0.5*kerningValue
+									else:
+										# the pair meets at the left edge (origin) of this layer
+										x = offsetVector.x/scale - 0.5*kerningValue
+									textPoint = NSPoint( x, offsetVector.y/scale + offset )
 									if kerningValue < 0:
 										self.drawTextAtPoint( str(int(kerningValue)), textPoint, fontColor=negativeColor, align="bottomcenter" )
 									else:
 										self.drawTextAtPoint( str(int(kerningValue)), textPoint, fontColor=positiveColor, align="bottomcenter" )
 					previousLayer = thisLayer
+					previousLayerPosition = thisLayerPosition
 
 	@objc.python_method
 	def __file__(self):

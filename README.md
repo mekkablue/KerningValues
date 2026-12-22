@@ -1,6 +1,6 @@
 # Kerning Values
 
-This is a plugin for the font editor Glyphs.app. It shows the kerning values above the typed text in Edit view, like this:
+This is a plugin for the font editor Glyphs.app. It shows the kerning values above the typed text in Edit view, like this (in Glyphs 4, also for right-to-left kerning):
 
 ![KerningIndicators](KerningIndicators.png)
 
